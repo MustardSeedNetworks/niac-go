@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,6 +54,108 @@ func TestServerStartsBesideAnUnusableToken(t *testing.T) {
 	body := getWith(handler, "/api/v1/api-tokens", "admin-token").Body.String()
 	if !containsAll(body, "entry 1 (sha256 must be 64", "tokens.json") || strings.Contains(body, unknown) {
 		t.Errorf("api-tokens = %s", body)
+	}
+}
+
+// A file from before it had a number, or of a later version, must not keep an update
+// from coming up. It accepts nobody, stays as it is, and works again once it is mended.
+func TestServerStartsBesideATokenFileItCannotUse(t *testing.T) {
+	good, err := (&tokenfile.File{Tokens: []tokenfile.Entry{labEntry(t)}}).Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"no number":       strings.Replace(string(good), `"format": 1,`, "", 1),
+		"a later version": strings.Replace(string(good), `"format": 1,`, `"format": 2,`, 1),
+		"damaged":         "{",
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "tokens.json")
+			editTokens(t, path, func(*tokenfile.File) error { return nil })
+			putTokenFile(t, path, content)
+			server := NewServer(ServerConfig{
+				DataDir:     t.TempDir(),
+				CertDir:     t.TempDir(),
+				LibraryRoot: t.TempDir(),
+				TokenFile:   path,
+				Token:       "other-token",
+			})
+			t.Cleanup(server.csrf.Stop)
+			if server.tokenFileErr != nil {
+				t.Fatalf("Start would refuse: %v", server.tokenFileErr)
+			}
+			handler := server.apiHandler()
+			codes := []int{
+				getWith(handler, "/api/v1/stats", labToken).Code, getWith(handler, "/api/v1/stats", "other-token").Code,
+			}
+			if want := []int{http.StatusUnauthorized, http.StatusUnauthorized}; !slices.Equal(codes, want) {
+				t.Errorf("the tokens = %v, want %v", codes, want)
+			}
+			if !containsAll(server.tokenFile.problem, path, "move the file", "niac token create") {
+				t.Errorf("Settings says %q", server.tokenFile.problem)
+			}
+			server.checkTokenFile()
+			server.checkTokenFile()
+			if held, readErr := os.ReadFile(path); readErr != nil || string(held) != content {
+				t.Errorf("the file is now %q, %v", held, readErr)
+			}
+			putTokenFile(t, path, string(good))
+			server.checkTokenFile()
+			if code := getWith(handler, "/api/v1/stats", labToken).Code; code == http.StatusUnauthorized {
+				t.Error("the token does not work in the mended file")
+			}
+		})
+	}
+}
+
+func putTokenFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// While one read waits for the disk, Settings still answers, and what that read gives
+// does not replace what a later one found.
+func TestASlowTokenFileHoldsNobodyUp(t *testing.T) {
+	older := tokenfile.File{Tokens: []tokenfile.Entry{labEntry(t)}, Version: [32]byte{1}}
+	newer := tokenfile.File{Version: [32]byte{2}}
+	reading, disk := make(chan struct{}), make(chan struct{})
+	reads := 0
+	server := NewServer(ServerConfig{DataDir: t.TempDir(), CertDir: t.TempDir(), LibraryRoot: t.TempDir()})
+	t.Cleanup(server.csrf.Stop)
+	server.cfg.TokenFile = "tokens.json"
+	server.tokenFile.read = func(string) (tokenfile.File, error) {
+		if reads++; reads > 1 {
+			return newer, nil
+		}
+		close(reading)
+		<-disk
+		return older, nil
+	}
+	var checks sync.WaitGroup
+	checks.Go(server.checkTokenFile)
+	<-reading
+	checks.Go(func() {
+		if _, err := server.ReloadTokensFromFile(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	answered := make(chan struct{})
+	go func() {
+		defer close(answered)
+		server.handleAPITokens(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/api-tokens", nil))
+	}()
+	select {
+	case <-answered:
+	case <-time.After(5 * time.Second):
+		t.Error("Settings waits for the disk")
+	}
+	close(disk)
+	checks.Wait()
+	if server.tokenFile.version != newer.Version {
+		t.Errorf("content %v is in use, want the newer one", server.tokenFile.version)
 	}
 }
 

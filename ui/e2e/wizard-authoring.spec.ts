@@ -134,6 +134,7 @@ async function profileWithoutWalk(root: string): Promise<void> {
   const profiles = resolve(root, 'library', 'profiles');
   await mkdir(profiles, { recursive: true });
   const profile = {
+    format: 1,
     role: 'office-access',
     deviceType: 'switch',
     vendor: 'cisco',

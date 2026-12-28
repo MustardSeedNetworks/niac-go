@@ -35,7 +35,15 @@ function changedOnDisk(changed: string) {
       );
     },
     pick: async (page: Page) => {
+      // The page reads the picked scenario for its attachments, and locks the
+      // buttons if it is wrong by then.
+      const read = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/v1/simulation/attachments') &&
+          response.request().postData()?.includes('office') === true,
+      );
       await page.getByTestId('start-panel-scenario').selectOption('office');
+      await read;
       await writeFile(file, changed);
     },
   };

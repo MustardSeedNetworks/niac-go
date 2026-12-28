@@ -26,7 +26,7 @@ func savedSessionsDaemon(t *testing.T, names ...string) (*Daemon, string) {
 	configDir := t.TempDir()
 	t.Setenv("NIAC_CONFIGS_DIR", configDir)
 	recoveryPath := filepath.Join(t.TempDir(), activeSimulationFileName)
-	state := activeSimulationState{SchemaVersion: activeSimulationSchemaVersion, SavedAt: time.Now().UTC()}
+	state := activeSimulationState{SavedAt: time.Now().UTC()}
 	for i, name := range names {
 		generation := forgetGenMissing
 		if i > 0 {

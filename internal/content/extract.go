@@ -39,6 +39,7 @@ import (
 
 	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 	"github.com/MustardSeedNetworks/niac-go/internal/library"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 // Sentinel errors callers can match on.
@@ -139,8 +140,11 @@ func Extract(r io.Reader, libRoot string, opts ExtractOptions) (Manifest, error)
 	// What the last bundle shipped, so an entry landing on an existing file
 	// can tell that file apart from one the operator has since edited. An
 	// unreadable index reports nothing as bundle content, which errs towards
-	// preserving whatever is on disk.
-	index, _ := library.ReadBundleIndex(abs)
+	// preserving whatever is on disk. What a later version installed stays.
+	index, indexErr := library.ReadBundleIndex(abs)
+	if storedfile.Later(indexErr) {
+		return Manifest{}, indexErr
+	}
 
 	tr := tar.NewReader(gz)
 	manifest := Manifest{

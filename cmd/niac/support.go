@@ -396,6 +396,8 @@ func runSupportBundle(target string, options *supportOptions) error {
 		}
 	}
 	if err == nil {
+		// Only now is this the account of the data.
+		webhookURL, webhookErr := api.SavedAlertWebhook(dataDir)
 		err = support.WriteBundle(support.BundleOptions{
 			Configs: configs,
 			// A scenario named with --config must be in the bundle; one the library
@@ -405,7 +407,8 @@ func runSupportBundle(target string, options *supportOptions) error {
 			Warnings:       warnings,
 			CertDir:        certDir,
 			Token:          os.Getenv("NIAC_API_TOKEN"),
-			WebhookURL:     api.SavedAlertWebhook(dataDir),
+			WebhookURL:     webhookURL,
+			WebhookErr:     webhookErr,
 			SecretFiles:    account.DirsUnder(dataDir).CodeFiles(),
 			Interfaces:     support.InterfaceInventory(),
 		}, file)

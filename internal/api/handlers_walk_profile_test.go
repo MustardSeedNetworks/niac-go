@@ -191,10 +191,11 @@ func TestCapturedProfileRequiresReviewThenJoinsCatalog(t *testing.T) {
 		profilesRecorder,
 		httptest.NewRequest(http.MethodGet, "/api/v1/scenario/profiles", nil),
 	)
-	var profiles []scenario.DeviceProfile
-	if err = json.NewDecoder(profilesRecorder.Body).Decode(&profiles); err != nil {
+	var catalog scenarioProfilesResponse
+	if err = json.NewDecoder(profilesRecorder.Body).Decode(&catalog); err != nil {
 		t.Fatalf("decode profiles: %v", err)
 	}
+	profiles := catalog.Profiles
 	if profiles[len(profiles)-1].Role != "office-access" ||
 		profiles[len(profiles)-1].WalkName != "captured/reviewed.walk" {
 		t.Fatalf("captured profile missing from catalog: %+v", profiles)

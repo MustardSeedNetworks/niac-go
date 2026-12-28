@@ -112,13 +112,13 @@ func TestCLICredentialPinsTheServedCertificate(t *testing.T) {
 	if cred.TLSFingerprint != served {
 		t.Errorf("published pin = %q, want the served certificate %q", cred.TLSFingerprint, served)
 	}
-	// scripts/lab reads the token as the file's fourth "-separated field.
+	// scripts/lab reads the token from a line that names it.
 	raw, err := os.ReadFile(CLITokenPath(h.server.cfg.DataDir))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `{"token":"` + cred.Token + `"`; !strings.HasPrefix(string(raw), want) {
-		t.Errorf("published file = %s, want it to open with %s", raw, want)
+	if want := `"token": "` + cred.Token + `"`; !strings.Contains(string(raw), want) {
+		t.Errorf("published file = %s, want %s in it", raw, want)
 	}
 }
 

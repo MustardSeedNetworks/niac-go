@@ -186,6 +186,7 @@
       "needsAdminApproval": "necesita aprobación de un administrador"
     },
     "label": "Simulación",
+    "recentRunsAside": "No se pudo usar un historial de ejecuciones anterior, así que NIAC empezó uno nuevo. El historial anterior se conserva en: {{files}}. Este mensaje desaparecerá cuando mueva o elimine todos los archivos indicados aquí.",
     "recentRunsFailed": "No se pudo leer el historial de ejecuciones: {{error}}",
     "title": "Simulación",
     "description": "Elija el puerto al que se conecta el equipo de prueba y un escenario, y pulse Iniciar.",
@@ -662,6 +663,8 @@
       "nativeVlan": "VLAN nativa",
       "profile": "Perfil del dispositivo",
       "profileLoadError": "No se pudieron cargar los perfiles de dispositivos.",
+      "profilesUnread_one": "No se puede usar {{count}} perfil de dispositivo capturado: lo creó una versión posterior de NIAC o está dañado. Archivo en la biblioteca: {{files}}",
+      "profilesUnread_other": "No se pueden usar {{count}} perfiles de dispositivo capturados: los creó una versión posterior de NIAC o están dañados. Archivos en la biblioteca: {{files}}",
       "retry": "Reintentar",
       "saveLink": "Guardar enlace",
       "selectInterface": "Seleccionar una interfaz libre",

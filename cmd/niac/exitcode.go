@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"os"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/daemon"
 )
 
 // errReported is the error of a command that has already told the operator
@@ -30,6 +32,15 @@ func needsOperatorStatus(launchdJob string) int {
 // needsOperator tags the refusal of a start that only a person can put right.
 func needsOperator(err error) error {
 	return withExitCode(needsOperatorStatus(os.Getenv("XPC_SERVICE_NAME")), err)
+}
+
+// startRefusal tags the error of a start when only a person can put it right.
+func startRefusal(err error) error {
+	if errors.Is(err, daemon.ErrOperatorCertPair) || errors.Is(err, daemon.ErrStoragePath) ||
+		errors.Is(err, daemon.ErrStateRefused) {
+		return needsOperator(err)
+	}
+	return err
 }
 
 // codedError carries a specific process exit code out to the single exit point.

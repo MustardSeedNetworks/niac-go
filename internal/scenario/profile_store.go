@@ -1,17 +1,20 @@
 package scenario
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
+
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/libraryroot"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 var (
@@ -29,53 +32,66 @@ const (
 	customSource           = "captured"
 )
 
+// ProfileFormat numbers the file of a captured profile. A backup of the library holds
+// these files, so support.backupFormat goes up with it.
+func ProfileFormat() fileformat.Format { return storedfile.Format(1) }
+
+// ProfileFile is where the captured profile role is kept, as [Captured.Unread] names it.
+func ProfileFile(role string) string { return libraryroot.ProfilesDir + "/" + role + ".json" }
+
+// Captured are the captured profiles of a library.
+type Captured struct {
+	Profiles []DeviceProfile
+	// Unread are the files that were left out, as they are named in the library: a later
+	// version of NIAC wrote them, or they are damaged. They stay as they are.
+	Unread []string
+}
+
 // CustomProfiles reads reviewed walk-backed profiles from the library's
 // private profile directory. Missing storage is an empty catalog.
-func CustomProfiles(libraryRoot string) ([]DeviceProfile, error) {
+func CustomProfiles(libraryRoot string) (Captured, error) {
 	dir := filepath.Join(libraryRoot, libraryroot.ProfilesDir)
 	dirInfo, err := os.Lstat(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return []DeviceProfile{}, nil
+		return Captured{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("inspect scenario profile directory: %w", err)
+		return Captured{}, fmt.Errorf("inspect scenario profile directory: %w", err)
 	}
 	if dirInfo.Mode()&os.ModeSymlink != 0 || !dirInfo.IsDir() {
-		return nil, errors.New("scenario profile directory must be a real directory")
+		return Captured{}, errors.New("scenario profile directory must be a real directory")
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, fmt.Errorf("read scenario profiles: %w", err)
+		return Captured{}, fmt.Errorf("read scenario profiles: %w", err)
 	}
 
-	profiles := make([]DeviceProfile, 0, len(entries))
+	var captured Captured
 	for _, entry := range entries {
 		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
 			continue
 		}
-		path := filepath.Join(dir, entry.Name())
-		info, statErr := os.Lstat(path)
+		file := filepath.Join(dir, entry.Name())
+		info, statErr := os.Lstat(file)
 		if statErr != nil {
-			return nil, fmt.Errorf("inspect scenario profile %s: %w", entry.Name(), statErr)
+			return Captured{}, fmt.Errorf("inspect scenario profile %s: %w", entry.Name(), statErr)
 		}
 		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("scenario profile %s must be a regular file", entry.Name())
+			return Captured{}, fmt.Errorf("scenario profile %s must be a regular file", entry.Name())
 		}
-		content, readErr := os.ReadFile(path)
+		content, readErr := os.ReadFile(file)
 		if readErr != nil {
-			return nil, fmt.Errorf("read scenario profile %s: %w", entry.Name(), readErr)
+			return Captured{}, fmt.Errorf("read scenario profile %s: %w", entry.Name(), readErr)
 		}
 		var profile DeviceProfile
-		if decodeErr := json.Unmarshal(content, &profile); decodeErr != nil {
-			return nil, fmt.Errorf("decode scenario profile %s: %w", entry.Name(), decodeErr)
+		if ProfileFormat().Decode(content, &profile) != nil || ValidateCustomProfile(profile) != nil {
+			captured.Unread = append(captured.Unread, libraryroot.ProfilesDir+"/"+entry.Name())
+			continue
 		}
-		if validationErr := ValidateCustomProfile(profile); validationErr != nil {
-			return nil, fmt.Errorf("decode scenario profile %s: %w", entry.Name(), validationErr)
-		}
-		profiles = append(profiles, profile)
+		captured.Profiles = append(captured.Profiles, profile)
 	}
-	sort.Slice(profiles, func(i, j int) bool { return profiles[i].Role < profiles[j].Role })
-	return profiles, nil
+	slices.SortFunc(captured.Profiles, func(a, b DeviceProfile) int { return cmp.Compare(a.Role, b.Role) })
+	return captured, nil
 }
 
 // SaveCustomProfile atomically creates a reviewed walk-backed profile. Roles
@@ -104,11 +120,10 @@ func SaveCustomProfile(libraryRoot string, profile DeviceProfile) error {
 		return fmt.Errorf("inspect scenario profile: %w", err)
 	}
 
-	content, err := json.MarshalIndent(profile, "", "  ")
+	content, err := ProfileFormat().Encode(profile)
 	if err != nil {
 		return fmt.Errorf("encode scenario profile: %w", err)
 	}
-	content = append(content, '\n')
 	random := make([]byte, profileTempRandomBytes)
 	if _, err = rand.Read(random); err != nil {
 		return fmt.Errorf("name scenario profile temporary file: %w", err)

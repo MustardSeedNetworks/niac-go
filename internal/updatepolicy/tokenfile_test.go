@@ -336,8 +336,8 @@ func TestRollbackDropsTokensItCannotKeep(t *testing.T) {
 // older release ran on it, whether or not this one can read it.
 func TestRollbackLeavesAnUnchangedTokenFile(t *testing.T) {
 	for name, content := range map[string]string{
-		"a format this release does not know": `{"tokens":[{"value":"` + secret("a") + `","scope":"admin"}]}`,
-		"a file this release cannot load":     `{"tokens":"none"}`,
+		"a format this release does not know": `{"format":1,"tokens":[{"value":"` + secret("a") + `","scope":"admin"}]}`,
+		"a file this release cannot load":     `{"format":1,"tokens":"none"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			i := newInstall(t, fakeRelease{})
@@ -436,7 +436,7 @@ func TestUndoneUpdateWithoutTheNewerStateDropsTheTokens(t *testing.T) {
 // the undoing was cut short and begun again from a fresh copy of the older state.
 func TestUndoneUpdateWithoutACopyKeepsTheLiveTokens(t *testing.T) {
 	const live, room, mixed = "live", "copy", ""
-	const none = `{"tokens":[]}` + "\n"
+	const none = `{"format":1,"tokens":[]}` + "\n"
 	newer := digestFile(t, "kept", "made-since")
 	for name, tc := range map[string]struct {
 		attempts [][]string // what the updater gives the hook, one after the other
@@ -570,7 +570,8 @@ func TestSecondRunKeepsWhatTheFirstTookAway(t *testing.T) {
 			live: encode(t, tokenfile.File{}), want: encode(t, tokenfile.File{}), dropped: "add tokens to tokens.json again",
 		},
 		"a token file made in between": {
-			live: digestFile(t, "added"), want: encode(t, tokenfile.File{}), dropped: ": added",
+			live: digestFile(t, "added"), want: noTokens,
+			dropped: "added. What was in it is now in tokens.json.unread-", // and the time
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -582,7 +583,7 @@ func TestSecondRunKeepsWhatTheFirstTookAway(t *testing.T) {
 				t.Errorf("the live token file was changed to %s", got)
 			}
 			err := i.finish()
-			if (err != nil) != (tc.dropped != "") || (err != nil && !strings.HasSuffix(err.Error(), tc.dropped)) {
+			if (err != nil) != (tc.dropped != "") || (err != nil && !strings.Contains(err.Error(), tc.dropped)) {
 				t.Errorf("the rollback reports %v, want %q", err, tc.dropped)
 			}
 		})
@@ -613,7 +614,7 @@ func TestRecordTokenFile(t *testing.T) {
 	i := newInstall(t, fakeRelease{})
 	const record = "api-token-file.json"
 	i.record("tokens.json")
-	if got := i.read(record); got != `{"path":"tokens.json"}`+"\n" {
+	if got := i.read(record); got != "{\n  \"format\": 1,\n  \"path\": \"tokens.json\"\n}\n" {
 		t.Errorf("record = %q", got)
 	}
 	for name, tokenFile := range map[string]string{
@@ -643,7 +644,7 @@ func TestKeepTokenFileStaysInTheDataDirectory(t *testing.T) {
 	current := t.TempDir()
 	record := filepath.Join(current, "api-token-file.json")
 	for _, path := range []string{"../outside", "/" + strings.TrimPrefix(filepath.ToSlash(outside), "/")} {
-		if err := os.WriteFile(record, []byte(`{"path":"`+path+`"}`), 0o600); err != nil {
+		if err := os.WriteFile(record, []byte(`{"format":1,"path":"`+path+`"}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := updatepolicy.KeepTokenFile(t.Context(), current, i.dataDir, false); err == nil {
@@ -660,7 +661,7 @@ func TestKeepTokenFileStaysInTheDataDirectory(t *testing.T) {
 func linkedState(t *testing.T, path, link, outside string) install {
 	t.Helper()
 	state := install{t: t, dataDir: t.TempDir()}
-	state.write("api-token-file.json", `{"path":"`+path+`"}`)
+	state.write("api-token-file.json", `{"format":1,"path":"`+path+`"}`)
 	at := filepath.Join(state.dataDir, link)
 	if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
 		t.Fatal(err)
@@ -699,7 +700,7 @@ func TestTokenFileFollowsNoLinkOutOfTheDataDirectory(t *testing.T) {
 					return linkedState(t, path, tc.link, outside.dataDir)
 				}
 				inside := install{t: t, dataDir: t.TempDir()}
-				inside.write("api-token-file.json", `{"path":"`+path+`"}`)
+				inside.write("api-token-file.json", `{"format":1,"path":"`+path+`"}`)
 				inside.write(path, digestFile(t, "inside"))
 				return inside
 			}
@@ -823,7 +824,7 @@ func (i install) goBack(fails bool, changed func()) {
 // but the operator can then say which file to check.
 func TestGoingBackFinishesWithoutATokenFileRecord(t *testing.T) {
 	const (
-		outsideRecord = `{"path":"../outside.json"}`
+		outsideRecord = `{"format":1,"path":"../outside.json"}`
 		checkFile     = "check it for tokens you removed during the update"
 		nothing       = "<nil>"
 	)
@@ -832,7 +833,7 @@ func TestGoingBackFinishesWithoutATokenFileRecord(t *testing.T) {
 	}{
 		"both malformed":                    {older: "{", newer: "{", says: checkFile},
 		"both outside the data directory":   {older: outsideRecord, newer: outsideRecord, says: checkFile},
-		"the newer one without its folder":  {older: "{", newer: `{"path":"gone/tokens.json"}`, says: nothing},
+		"the newer one without its folder":  {older: "{", newer: `{"format":1,"path":"gone/tokens.json"}`, says: nothing},
 		"the newer one gone":                {older: "{", says: nothing},
 		"the newer one malformed, no older": {newer: "{", says: checkFile},
 	} {
@@ -864,11 +865,11 @@ func TestGoingBackFinishesWithoutATokenFileRecord(t *testing.T) {
 func TestTokenFileInAKeptDirectoryStays(t *testing.T) {
 	const path = "auth/tokens.json"
 	prepared := install{t: t, dataDir: t.TempDir()}
-	prepared.write("api-token-file.json", `{"path":"`+path+`"}`)
+	prepared.write("api-token-file.json", `{"format":1,"path":"`+path+`"}`)
 	outside := install{t: t, dataDir: t.TempDir()}
 	outside.write(path, digestFile(t, "outside"))
 	for _, live := range []install{outside, linkedState(t, path, "auth", outside.dataDir)} {
-		live.write("api-token-file.json", `{"path":"`+path+`"}`)
+		live.write("api-token-file.json", `{"format":1,"path":"`+path+`"}`)
 		for _, current := range []string{live.dataDir, ""} {
 			if err := updatepolicy.KeepTokenFile(t.Context(), current, prepared.dataDir, true); err != nil {
 				t.Errorf("KeepTokenFile = %v", err)
@@ -929,9 +930,9 @@ func TestForwardTokens(t *testing.T) {
 		"every one removed":        {older: digestFile(t), newer: digestFile(t, "a"), want: digestFile(t)},
 		"a lower scope":            {older: readOnly("a"), newer: digestFile(t, "a"), want: readOnly("a")},
 		"a higher scope":           {older: digestFile(t, "a"), newer: readOnly("a"), want: readOnly("a")},
-		"the file is gone":         {newer: digestFile(t, "a"), want: `{"tokens":[]}` + "\n", dropped: "None works until"},
-		"the file is damaged":      {older: "{", newer: digestFile(t, "a"), want: `{"tokens":[]}` + "\n", dropped: "None works until"},
-		"the newer one is damaged": {older: digestFile(t, "a"), newer: "{", want: `{"tokens":[]}` + "\n", dropped: "None works until"},
+		"the file is gone":         {newer: digestFile(t, "a"), want: `{"format":1,"tokens":[]}` + "\n", dropped: "None works until"},
+		"the file is damaged":      {older: "{", newer: digestFile(t, "a"), want: `{"format":1,"tokens":[]}` + "\n", dropped: "None works until"},
+		"the newer one is damaged": {older: digestFile(t, "a"), newer: "{", want: `{"format":1,"tokens":[]}` + "\n", dropped: "None works until"},
 		"one made on the older release": {
 			older: digestFile(t, "a", "made"), newer: digestFile(t, "a", "b"), want: digestFile(t, "a"), dropped: ": made",
 		},

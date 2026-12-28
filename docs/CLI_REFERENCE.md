@@ -2133,6 +2133,7 @@ current status information including:
   - Uptime
   - Packet statistics (RX/TX)
   - Active error injections
+  - Stored files the daemon could not use, and where they are
 
 Exit codes:
   0 - A simulation is running

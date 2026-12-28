@@ -297,6 +297,42 @@ the web UI and complete setup (or run `niac setup`). Scripts that called the
 API on loopback without a token must now send `NIAC_API_TOKEN` or the local
 CLI credential. Existing API tokens and token files keep working unchanged.
 
+## Files of Another Version
+
+Every file NIAC stores its own data in has a number. NIAC checks it before it changes
+anything, and a file that a later version wrote stays as it is.
+
+| File | A later version wrote it | It is damaged, or has no number |
+| --- | --- | --- |
+| `niac.db` (run history) | NIAC does not start | Set aside; a new one begins |
+| `state/active-simulation.json` (saved sessions) | NIAC does not start | Set aside; NIAC starts without it |
+| The API token file | NIAC starts; no token in it works | The same |
+| `alerts.json` | Alerts are off; saving new settings keeps the old file beside them | The same |
+| `library/profiles/*.json` (captured device profiles) | Left out and named | The same |
+
+When NIAC does not start, the log and `niac status` on that host name the file and
+what to do: install the later version again, or move the file to another folder and go
+on without it.
+
+A run history that was set aside is named in the log, in `niac status` (`notices`
+with `--json`) and on the Simulation page while the file is there. NIAC looks for it at
+most once a minute. NIAC never changes a token file it cannot use. The log,
+`niac status` (as administrator) and Settings name it. Move it away and make new tokens
+with `niac token create`.
+
+A file set aside is named `<file>.unread-<time>` and stays in the same folder. It can
+hold passwords or tokens. It is not part of a support bundle, and NIAC never uses or
+deletes it.
+
+An update that is undone brings back the files in the data directory as they were, and
+the API tokens. If NIAC cannot use the current token file, or it was deleted or moved
+away, no older token is accepted again: the token file is then empty, and what was in it
+is beside it as `<file>.unread-<time>`. The log says so.
+
+A run history that `--storage` or `NIAC_STORAGE_PATH` puts elsewhere is
+not brought back: the earlier version goes on with the new one. To get the old runs
+back, stop NIAC and give `<file>.unread-<time>` its old name.
+
 ## Daemon Simulation Recovery
 
 Daemon mode records the active simulation launch intent in

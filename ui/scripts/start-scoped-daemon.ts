@@ -11,7 +11,7 @@ const tokens = ['read-only', 'read-write', 'admin'].map((scope) => ({
   sha256: createHash('sha256').update(`niac-scope-test-${scope}`).digest('hex'),
   scope,
 }));
-writeFileSync(tokenFile, JSON.stringify({ tokens }), { mode: 0o600 });
+writeFileSync(tokenFile, JSON.stringify({ format: 1, tokens }), { mode: 0o600 });
 const child = spawn(
   '../niac',
   // Every start needs an approved binding; this is the interface the

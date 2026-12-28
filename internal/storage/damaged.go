@@ -5,11 +5,39 @@ import (
 	"fmt"
 	"runtime"
 	"runtime/debug"
+	"strings"
+
+	"github.com/MustardSeedNetworks/roots/pkg/fileformat"
+	bolterrors "go.etcd.io/bbolt/errors"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
-// ErrUnreadable is what reading a damaged database gives when bbolt panics, or
-// reads past the end of what it has mapped, instead of returning an error.
-var ErrUnreadable = errors.New("it cannot be read")
+// ErrUnreadable is what a damaged database gives, also when bbolt panics or reads
+// past the end of what it has mapped instead of returning an error, and one without
+// a number.
+var ErrUnreadable = fileformat.ErrUnreadable
+
+// openError is why bbolt did not open a database. Only what bbolt finds wrong in the
+// file is damage: another process may hold it, or the disk may be full.
+func openError(err error) error {
+	damaged := errors.Is(err, bolterrors.ErrInvalid) || errors.Is(err, bolterrors.ErrChecksum) ||
+		errors.Is(err, bolterrors.ErrVersionMismatch) ||
+		strings.HasPrefix(err.Error(), "file size too small") // bbolt has no name for it
+	if damaged {
+		return fmt.Errorf("%w: %w", ErrUnreadable, err)
+	}
+	return fmt.Errorf("failed to open database: %w", err)
+}
+
+// Aside returns the databases that were set aside beside path, the oldest first.
+func Aside(path string) []string {
+	if disabled(path) {
+		return nil
+	}
+	files, _ := storedfile.Asides(path)
+	return files
+}
 
 // ReadDamaged runs use, which works on a database that may be damaged, and turns
 // a panic or a memory fault in it into [ErrUnreadable].

@@ -123,14 +123,14 @@ describe('DraftTopologyComposer', () => {
   beforeEach(() => {
     mutateScenarioDraftTopology.mockReset();
     fitView.mockReset();
-    fetchScenarioProfiles.mockReset().mockResolvedValue(profiles);
+    fetchScenarioProfiles.mockReset().mockResolvedValue({ profiles });
   });
 
   it('surfaces a profile-loading failure and recovers on retry', async () => {
     const user = userEvent.setup();
     fetchScenarioProfiles
       .mockRejectedValueOnce(new Error('catalog unavailable'))
-      .mockResolvedValueOnce(profiles);
+      .mockResolvedValueOnce({ profiles });
 
     render(<DraftTopologyComposer draft={draft} onDraftUpdate={vi.fn()} onBusyChange={vi.fn()} />);
 
@@ -141,6 +141,22 @@ describe('DraftTopologyComposer', () => {
     await waitFor(() => expect(fetchScenarioProfiles).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add device' })).toBeEnabled());
     expect(screen.queryByText('Device profiles could not be loaded.')).not.toBeInTheDocument();
+  });
+
+  it('names the captured profiles it leaves out, and offers the others', async () => {
+    fetchScenarioProfiles.mockResolvedValue({
+      profiles,
+      unread: ['profiles/access.json', 'profiles/core.json'],
+    });
+
+    render(<DraftTopologyComposer draft={draft} onDraftUpdate={vi.fn()} onBusyChange={vi.fn()} />);
+
+    expect(
+      await screen.findByText(
+        /^2 captured device profiles .*profiles\/access.json, profiles\/core.json/,
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add device' })).toBeEnabled();
   });
 
   it('adds a profile-backed device through a revision-safe topology mutation', async () => {

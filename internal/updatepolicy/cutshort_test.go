@@ -223,7 +223,7 @@ func TestCutShortRollbackKeepsTheChangedAccess(t *testing.T) {
 func TestTokensAreDroppedWhenNothingSaysWhichToKeep(t *testing.T) {
 	for name, record := range map[string]string{
 		"no newer state":        "",
-		"a record without path": `{"path":""}`,
+		"a record without path": `{"format":1,"path":""}`,
 		"a damaged record":      "{",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -295,26 +295,24 @@ func TestForwardTokensWithADamagedRecord(t *testing.T) {
 	}
 }
 
-// A token file that can be neither narrowed nor emptied goes: an error would put
-// the newer state back with every token in it.
-func TestTokenFileThatCannotBeWrittenIsRemoved(t *testing.T) {
+// A token file that can be neither narrowed nor written gets an empty one in its place:
+// an error would put the newer state back with every token in it.
+func TestTokenFileThatCannotBeWrittenIsReplaced(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes a file whatever its mode is")
 	}
 	older, newer := newInstall(t, fakeRelease{}), newInstall(t, fakeRelease{})
+	current := digestFile(t, "kept", "revoked")
 	older.write("tokens.json", digestFile(t, "kept"))
-	newer.write("tokens.json", digestFile(t, "kept", "revoked"))
+	newer.write("tokens.json", current)
 	newer.record("tokens.json")
-	path := filepath.Join(newer.dataDir, "tokens.json")
-	if err := os.Chmod(path, 0o400); err != nil {
+	if err := os.Chmod(filepath.Join(newer.dataDir, "tokens.json"), 0o400); err != nil {
 		t.Fatal(err)
 	}
 
 	err := updatepolicy.ForwardTokens(t.Context(), older.dataDir, newer.dataDir)
-	if !errors.Is(err, updatepolicy.ErrTokensDropped) || !strings.Contains(err.Error(), "was removed") {
-		t.Errorf("ForwardTokens = %v, want the removed file reported", err)
+	if !errors.Is(err, updatepolicy.ErrTokensDropped) {
+		t.Errorf("ForwardTokens = %v, want the tokens dropped", err)
 	}
-	if _, err = os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the token file is still there: %v", err)
-	}
+	newer.wantKept("tokens.json", err, current, digestFile(t, "kept"))
 }

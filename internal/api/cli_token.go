@@ -21,7 +21,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -34,6 +33,7 @@ import (
 	"github.com/MustardSeedNetworks/roots/pkg/session"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/api/account"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 // cliRepublishEvery keeps a fresh credential published well inside its
@@ -71,7 +71,7 @@ func ReadCLICredential(dataDir string) (CLICredential, error) {
 		return CLICredential{}, err
 	}
 	var cred CLICredential
-	if err = json.Unmarshal(b, &cred); err != nil {
+	if err = storedfile.Format(1).Decode(b, &cred); err != nil {
 		return CLICredential{}, fmt.Errorf("read %s: %w", CLITokenPath(dataDir), err)
 	}
 	if cred.Token == "" || cred.TLSFingerprint == "" {
@@ -94,7 +94,8 @@ func (s *Server) prepareCLIToken(dataDir string, trust securedir.Options) error 
 }
 
 // republishCLIToken mints a fresh credential and replaces the published file
-// atomically. Before setup it removes any credential a previous run left.
+// atomically, whatever wrote it: only this daemon accepts what it publishes.
+// Before setup it removes any credential a previous run left.
 func (s *Server) republishCLIToken() error {
 	s.cliMu.Lock()
 	defer s.cliMu.Unlock()
@@ -113,7 +114,7 @@ func (s *Server) republishCLIToken() error {
 	if err != nil {
 		return fmt.Errorf("fingerprint the served certificate for the CLI credential: %w", err)
 	}
-	published, err := json.Marshal(CLICredential{Token: local.Token, TLSFingerprint: pin})
+	published, err := storedfile.Format(1).Encode(CLICredential{Token: local.Token, TLSFingerprint: pin})
 	if err != nil {
 		return fmt.Errorf("encode the CLI credential: %w", err)
 	}

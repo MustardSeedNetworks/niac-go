@@ -44,6 +44,8 @@ type Simulations struct {
 		State   string `json:"state"`
 		Message string `json:"message"`
 	} `json:"recovery"`
+	// HistoryAside names the run histories the daemon could not use and set aside.
+	HistoryAside []string `json:"historyAside"`
 }
 
 // Starting says which saved scenarios are still starting after a restart. It is
@@ -66,4 +68,15 @@ func (c *Client) Simulations(ctx context.Context) (Simulations, error) {
 func (c *Client) Sessions(ctx context.Context) ([]Session, error) {
 	state, err := c.Simulations(ctx)
 	return state.Sessions, err
+}
+
+// TokenFileProblem returns why no token of the daemon's API token file works, or "".
+// Only an administrator may ask.
+func (c *Client) TokenFileProblem(ctx context.Context) (string, error) {
+	var state struct {
+		Problem string `json:"problem"`
+	}
+	err := c.get(ctx, "/api/v1/api-tokens", &state)
+
+	return state.Problem, err
 }

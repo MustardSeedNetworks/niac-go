@@ -15,10 +15,12 @@ import (
 // supportBundle writes the diagnostics an operator downloads from Settings:
 // what `niac support-bundle` collects, with the end of this daemon's log.
 func (d *Daemon) supportBundle(root string, out io.Writer) error {
+	webhookURL, webhookErr := api.SavedAlertWebhook(d.cfg.DataDir)
 	options := support.BundleOptions{
 		CertDir:     d.cfg.CertDir,
 		Token:       d.cfg.Token,
-		WebhookURL:  api.SavedAlertWebhook(d.cfg.DataDir),
+		WebhookURL:  webhookURL,
+		WebhookErr:  webhookErr,
 		SecretFiles: account.DirsUnder(d.cfg.DataDir).CodeFiles(),
 	}
 	if d.apiServer != nil {

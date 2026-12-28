@@ -67,7 +67,7 @@ func TestReadDamagedReportsAPanicAsDamage(t *testing.T) {
 	}
 }
 
-// The history opens, and the pages that hold the runs are damaged.
+// The pages that hold the runs are damaged while the history is open.
 func TestADamagedPageIsAnErrorWhereItIsUsed(t *testing.T) {
 	t.Parallel()
 
@@ -82,10 +82,11 @@ func TestADamagedPageIsAnErrorWhereItIsUsed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err = store.Close(); err != nil {
+	data, err := os.ReadFile(path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(path)
+	file, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,16 +94,15 @@ func TestADamagedPageIsAnErrorWhereItIsUsed(t *testing.T) {
 	for at := 2 * size; at < len(data); at += size {
 		page := data[at : at+size]
 		if binary.NativeEndian.Uint16(page[8:]) == leaf && bytes.Contains(page, []byte(`"interface"`)) {
-			copy(page, bytes.Repeat([]byte{0xff}, header))
+			if _, err = file.WriteAt(bytes.Repeat([]byte{0xff}, header), int64(at)); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
-	if err = os.WriteFile(path, data, 0o600); err != nil {
+	if err = file.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	if store, err = storage.Open(path, storage.RetainAll); err != nil {
-		t.Fatal(err)
-	}
 	if _, err = store.ListRuns(1); !errors.Is(err, storage.ErrUnreadable) || !strings.Contains(err.Error(), path) {
 		t.Errorf("ListRuns = %v; want %v and %s", err, storage.ErrUnreadable, path)
 	}

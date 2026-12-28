@@ -3,6 +3,7 @@ package api
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
@@ -26,11 +27,14 @@ func (s *Server) enrichCapturedDraftProfile(
 		mutation.Device.ProfileRole == "" {
 		return nil
 	}
-	profiles, err := scenario.CustomProfiles(s.library.Root())
+	captured, err := scenario.CustomProfiles(s.library.Root())
 	if err != nil {
 		return i18n.FoundDraftProfilesUnreadable.Err(err, nil)
 	}
-	profile, ok := capturedProfileByRole(profiles, mutation.Device.ProfileRole)
+	profile, ok := capturedProfileByRole(captured.Profiles, mutation.Device.ProfileRole)
+	if !ok && slices.Contains(captured.Unread, scenario.ProfileFile(mutation.Device.ProfileRole)) {
+		return i18n.FoundDraftProfilesUnreadable.Err(nil, nil)
+	}
 	if !ok {
 		return nil
 	}

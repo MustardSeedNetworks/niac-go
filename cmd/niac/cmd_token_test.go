@@ -82,7 +82,7 @@ func TestTokenCommandsFindTheDaemonsFile(t *testing.T) {
 		t.Error("a file was found where none is configured")
 	}
 	record := filepath.Join(root, "api-token-file.json")
-	if err := os.WriteFile(record, []byte(`{"path":"tokens.json"}`), 0o600); err != nil {
+	if err := os.WriteFile(record, []byte(`{"format":1,"path":"tokens.json"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := tokenFilePath(""); err != nil || got != filepath.Join(root, "tokens.json") {
@@ -90,7 +90,7 @@ func TestTokenCommandsFindTheDaemonsFile(t *testing.T) {
 	}
 	// The service account can write the record; it must not send root elsewhere.
 	for _, path := range []string{"sub/tokens.json", "../tokens.json", "/etc/passwd"} {
-		if err := os.WriteFile(record, []byte(`{"path":"`+path+`"}`), 0o600); err != nil {
+		if err := os.WriteFile(record, []byte(`{"format":1,"path":"`+path+`"}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := tokenFilePath(""); err == nil {

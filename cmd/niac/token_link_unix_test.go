@@ -37,7 +37,14 @@ func TestRootCommandsGiveTheServiceTheTokenFile(t *testing.T) {
 			p := newPackagedInstall(t)
 			must(t, os.MkdirAll(filepath.Join(p.outside, "conf"), 0o700))
 			must(t, os.WriteFile(filepath.Join(p.outside, name), []byte(rootOnly), 0o600))
-			must(t, os.WriteFile(filepath.Join(p.state, "api-token-file.json"), []byte(`{"path":"`+name+`"}`), 0o600))
+			must(
+				t,
+				os.WriteFile(
+					filepath.Join(p.state, "api-token-file.json"),
+					[]byte(`{"format":1,"path":"`+name+`"}`),
+					0o600,
+				),
+			)
 			if link == name {
 				must(t, os.Mkdir(filepath.Join(p.state, "conf"), 0o700))
 			}

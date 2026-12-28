@@ -97,12 +97,12 @@ func TestScenarioGenerationHandlersReturnValidatedFleet(t *testing.T) {
 	if profilesRecorder.Code != http.StatusOK {
 		t.Fatalf("profiles status = %d, want 200", profilesRecorder.Code)
 	}
-	var profiles []scenario.DeviceProfile
+	var profiles scenarioProfilesResponse
 	if err := json.NewDecoder(profilesRecorder.Body).Decode(&profiles); err != nil {
 		t.Fatalf("decode profiles: %v", err)
 	}
-	if len(profiles) != len(scenario.Profiles()) {
-		t.Fatalf("profiles = %d, want %d", len(profiles), len(scenario.Profiles()))
+	if len(profiles.Profiles) != len(scenario.Profiles()) {
+		t.Fatalf("profiles = %d, want %d", len(profiles.Profiles), len(scenario.Profiles()))
 	}
 
 	body, err := json.Marshal(scenario.EnterpriseReferenceRequest())

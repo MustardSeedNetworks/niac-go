@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +14,7 @@ import (
 	"github.com/MustardSeedNetworks/niac-go/internal/devicestate"
 	"github.com/MustardSeedNetworks/niac-go/internal/logging"
 	"github.com/MustardSeedNetworks/niac-go/internal/protocols"
+	"github.com/MustardSeedNetworks/niac-go/internal/storedfile"
 )
 
 // A session's launch request says what to replay. This record says what the
@@ -35,6 +35,8 @@ const (
 	runtimeStateInterval = 2 * time.Second
 )
 
+// The file is written every few seconds and can have megabytes, so it is encoded here and
+// kept on one line. Reading it goes through fileformat, which takes schemaVersion out.
 type runtimeStateRecord struct {
 	SchemaVersion int                          `json:"schemaVersion"`
 	SessionID     string                       `json:"sessionId"`
@@ -154,20 +156,10 @@ func readRuntimeStateRecord(directory, name string) (runtimeStateRecord, error) 
 	if len(data) > maxRuntimeStateSize {
 		return runtimeStateRecord{}, errors.New("runtime state exceeds the maximum size")
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
 	var record runtimeStateRecord
-	if decodeErr := decoder.Decode(&record); decodeErr != nil {
-		return runtimeStateRecord{}, fmt.Errorf("decode runtime state: %w", decodeErr)
-	}
-	if trailingErr := decoder.Decode(new(struct{})); !errors.Is(trailingErr, io.EOF) {
-		return runtimeStateRecord{}, errors.New("runtime state contains trailing data")
-	}
-	if record.SchemaVersion != runtimeStateSchemaVersion {
-		return runtimeStateRecord{}, fmt.Errorf(
-			"unsupported runtime state schema version %d",
-			record.SchemaVersion,
-		)
+	if decodeErr := storedfile.Schema(runtimeStateSchemaVersion).Decode(data, &record); decodeErr != nil {
+		return runtimeStateRecord{}, storedfile.Advise(filepath.Join(directory, name),
+			"the session cannot continue where it was: forget it and start the simulation again", decodeErr)
 	}
 	// The writer records every device. Restore discards a stale device record
 	// on its own, but a record with none is broken rather than stale.

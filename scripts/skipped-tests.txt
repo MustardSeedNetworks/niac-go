@@ -34,4 +34,7 @@
 ./cmd/niac TestPrepareServiceDirsRefusesLinkedDataDir backend
 ./cmd/niac TestPrepareServiceDirsRefusesWritableContent backend
 
+# No file mode keeps an account out on Windows.
+./internal/daemon TestAHistoryThatCannotBeOpenedKeepsItsName/this_account_may_not_read_it backend
+
 ./internal/corpusreplay TestQualifiedCatalog none: it needs the private catalog, which the nightly job "Recorded walks" replays with cmd/niac-corpus-replay

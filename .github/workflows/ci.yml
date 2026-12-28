@@ -311,7 +311,7 @@ jobs:
       windows-test-command: |
         failed='{"Action":"fail","Package":"go test"}'
         {
-          go test -json -run '^TestStartServesHTTP2AndRedirectsPlaintext$' ./internal/api || echo "$failed"
+          go test -json -run '^(TestStartServesHTTP2AndRedirectsPlaintext|TestAlertPolicySurvivesRestart|TestUnusableAlertPolicyIsReported)$' ./internal/api || echo "$failed"
           go test -json -count=1 ./internal/tokenfile ./internal/packetdecode ./internal/config || echo "$failed"
           NIAC_TEST_INSTALLED=1 go test -json -count=1 -run 'InstalledLibrary|ResolveCommandDataDir|SetupTrust' ./cmd/niac || echo "$failed"
           go test -json -count=1 -run '^(TestHelpNamesOnlyCommandsThatExist|TestAddServiceCommand)$' ./cmd/niac || echo "$failed"
@@ -479,7 +479,7 @@ jobs:
         run: |
           {
             go test -json -count=1 ./internal/attachpolicy ./internal/templates ./internal/support ./internal/storage ./internal/libraryroot
-            go test -json -count=1 -run '^(TestConfigRootsIncludeTheInlineConfigDir|TestACutOffHistoryIsNamedAtStart)$' ./internal/daemon
+            go test -json -count=1 -run '^(TestConfigRootsIncludeTheInlineConfigDir|TestAHistoryThatCannot.*|TestDataOfALaterVersionStopsTheStartAndStaysAsItIs)$' ./internal/daemon
             go test -json -count=1 -run '^(TestPrepareServiceDirs.*|TestTheWindowsServiceAndItsUpdaterUseOneDirectory|TestTheWindowsServiceWaitsForTheUndo|TestAServiceWhoseUpdateIsNeverUndoneStaysStopped|TestServiceStatusSaysWhyItStopped|TestWhereToSeeTheReason|TestTheWindowsServiceEndsWhenItCannotStopInTime|TestTheWindowsServiceSaysWhyItEnds|TestTheWindowsServiceIgnoresAnotherAccountsUpdate|TestResolveCommandDataDir|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestCertLocator|TestInstallCATrustsOnlyTheGeneratedCertificate|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$' ./cmd/niac
           } | ./scripts/shared-check.sh skipped-tests -- --job windows-package
 

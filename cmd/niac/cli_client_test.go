@@ -48,7 +48,7 @@ func TestCLITokenAttachesTheLocalCredentialOnlyForThisHost(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	published := `{"token":"local-credential","tlsFingerprint":"AA:BB"}`
+	published := `{"format":1,"token":"local-credential","tlsFingerprint":"AA:BB"}`
 	if err := os.WriteFile(path, []byte(published), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,11 @@ func TestTheCLIFollowsADaemonOnItsOwnAddress(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(`{"token":"local-credential","tlsFingerprint":"AA:BB"}`), 0o600); err != nil {
+	if err := os.WriteFile(
+		path,
+		[]byte(`{"format":1,"token":"local-credential","tlsFingerprint":"AA:BB"}`),
+		0o600,
+	); err != nil {
 		t.Fatal(err)
 	}
 	lock, err := instance.Acquire(dir)

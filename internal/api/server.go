@@ -282,7 +282,7 @@ type ServerConfig struct {
 	// at tokenstore.ScopeReadWrite.
 	Token string
 	// TokenFile, when non-empty, points at a 0o600 JSON file with the
-	// shape `{"tokens":[{"name":"...","sha256":"...","scope":"read-only"}]}`,
+	// shape `{"format":1,"tokens":[{"name":"...","sha256":"...","scope":"read-only"}]}`,
 	// which `niac token` writes.
 	// If both Token and TokenFile are set, TokenFile wins and a one-shot
 	// INFO is logged so the operator knows the env var was ignored. The
@@ -413,6 +413,9 @@ type SimulationStatus struct {
 	// Capacity is daemon-wide, so it is set on the top-level status only, not
 	// on each entry of Sessions.
 	Capacity *DaemonCapacity `json:"capacity,omitempty"`
+	// HistoryAside names the run histories NIAC could not use and set aside, while they
+	// are still there. On the top-level status only.
+	HistoryAside []string `json:"historyAside,omitempty"`
 }
 
 // RecoveryStarting is the state while the saved sessions start again after a
