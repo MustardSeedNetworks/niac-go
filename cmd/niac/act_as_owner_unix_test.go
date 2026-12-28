@@ -108,6 +108,7 @@ func (p packagedInstall) asRoot(args ...string) (string, error) {
 // A daemon that root starts where the service's account can change things is
 // refused, and leaves nothing behind.
 func TestRootCommandsStartNoDaemonOnTheServicesData(t *testing.T) {
+	needRoot(t)
 	for name, args := range map[string][]string{
 		"the data directory":        nil,
 		"the certificate directory": {"--cert-dir", "certs"},
@@ -316,6 +317,7 @@ func TestRootCommandsWorkAsTheServiceAccount(t *testing.T) {
 // The service's account can put a link where NIAC's files belong. A command then
 // reads and changes nothing that account could not, and leaves no archive of it.
 func TestRootCommandsFollowNothingTheServicePlanted(t *testing.T) {
+	needRoot(t)
 	for name, at := range map[string]func(packagedInstall) string{
 		"the data directory": func(p packagedInstall) string { return p.dataDir },
 		"the library":        func(p packagedInstall) string { return p.library },
@@ -341,6 +343,7 @@ func TestRootCommandsFollowNothingTheServicePlanted(t *testing.T) {
 // Opening a pipe waits for its other end, which the service's account need never
 // open.
 func TestRootCommandsWaitForNoPipe(t *testing.T) {
+	needRoot(t)
 	for _, at := range []string{
 		"", "auth", "cli", "cli/token", "alerts.json", "certs", "library", "library/networks",
 		"library/networks/planted.yaml", "library/walks", "library/walks/planted.walk", "library/captures",

@@ -1,0 +1,37 @@
+# Go tests that skip themselves in some job, and the job that runs them. CI checks it:
+# a skip that is not here is red, and so is a test here that its job does not run.
+# "none:" is for a test that no job runs, with the reason.
+
+# They give files to another account, or act as one, and only root can.
+./cmd/niac TestRootCommandsBundleNamedScenariosBesideAnotherLibrary root
+./cmd/niac TestRootCommandsFollowNothingTheServicePlanted root
+./cmd/niac TestRootCommandsGiveTheServiceTheTokenFile root
+./cmd/niac TestRootCommandsGoBackWithALinkedTokenFile root
+./cmd/niac TestRootCommandsPurgeDeletesWhatTheUpdaterKeeps root
+./cmd/niac TestRootCommandsRunNoSessionOnTheServicesData root
+./cmd/niac TestRootCommandsStartNoDaemonOnTheServicesData root
+./cmd/niac TestRootCommandsWaitForNoPipe root
+./cmd/niac TestRootCommandsWorkAsTheServiceAccount root
+./cmd/niac TestRootSupportBundleHoldsTheInstalledLibrary root
+./internal/tokenfile TestEditFileKeepsTheOwner root
+
+# They make the folder of an installed service, so only a job allows it.
+./cmd/niac TestAdministratorsCommandsFindTheInstalledLibrary root
+./cmd/niac TestAdministratorsCommandsFindTheInstalledLibrary windows
+./cmd/niac TestSetupTrustOfAUserInTheirOwnDirectory windows
+
+# Only Windows builds it, so nothing else would notice that no job runs it.
+./internal/protocols TestDeviceKeyTakesTheRightsOfTheDataDirectory windows
+
+# It asks the system for the updater of an installed NIAC, so only a job says that there is none.
+./internal/updatepolicy TestTheUpdaterOnThisHost windows
+
+# Only Windows refuses an update with a linked token file, so elsewhere it is about going back.
+./internal/updatepolicy TestUpdateWithALinkedTokenFileIsRefusedOnWindows windows
+./internal/updatepolicy TestGoingBackFinishesWithALinkedTokenFile backend
+
+# Windows goes by access lists and by who owns a link. The installer job has its cases.
+./cmd/niac TestPrepareServiceDirsRefusesLinkedDataDir backend
+./cmd/niac TestPrepareServiceDirsRefusesWritableContent backend
+
+./internal/corpusreplay TestQualifiedCatalog none: it needs the private catalog, which the nightly job "Recorded walks" replays with cmd/niac-corpus-replay

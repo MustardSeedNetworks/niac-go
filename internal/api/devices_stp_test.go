@@ -14,7 +14,7 @@ func TestSavedSTPKeepsPriorityZeroAndRefusesWhatLoadingWould(t *testing.T) {
 		{stp: "{enabled: true}", priority: 32768},
 		{stp: "{enabled: true, bridge_priority: 0}", priority: 0},
 		{stp: "{enabled: true, bridge_priority: 5000}", refused: "bridge_priority: 5000 is not one of"},
-		{stp: "{enabled: true, max_age: 300}", refused: "max_age: 300 fails rule lte=40"},
+		{stp: "{enabled: true, max_age: 300}", refused: "max_age: 300 is above the maximum of 40"},
 		{stp: "{enabled: true, version: pvst}", refused: `version: "pvst" is not one of`},
 	} {
 		t.Run(test.stp, func(t *testing.T) {

@@ -1,3 +1,4 @@
+import type { ApiErrorText } from '@mustardseednetworks/auth-ui/errors';
 import type { SimulationRequest } from './api-response-types';
 
 export type AttachmentMode = 'direct' | 'access' | 'trunk';
@@ -133,6 +134,8 @@ export interface FabricDiagnostic {
   message: string;
   /** The operator's next step, when the daemon knows one. */
   hint?: string;
+  /** Names `message`, for the page to word it. */
+  text?: ApiErrorText;
 }
 
 /**

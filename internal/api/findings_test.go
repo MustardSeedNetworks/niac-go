@@ -37,8 +37,10 @@ func englishFindings() []englishRefusal {
 		{in: "clientFor", says: "%w: version", why: shape},
 		{in: "detailAt", why: "the text of the parser that read the file"},
 		{in: "findingAt", why: "only for an error that was made of no finding"},
+		{in: "generateRefusal", why: "the page checks the choices itself"},
 		{in: "invalidBPFFilter", why: "libpcap's words about the filter"},
 		{in: "missingDetails", why: shape},
+		{in: "newDiagnostic", why: "it adds the text itself"},
 		{in: "payloadProblem", why: shape},
 		{in: "privProtocol", why: shape},
 		{in: "problem", why: shape},
@@ -57,13 +59,14 @@ func englishFindings() []englishRefusal {
 // yet. A new one gets a code, so a number here only goes down.
 func findingsNotWordedYet() map[string]int {
 	return map[string]int{
-		"api/config_diagnostics.go":  3,
-		"api/config_ops.go":          1,
-		"api/devices_helpers.go":     1,
-		"api/devices_validation.go":  4,
-		"api/handlers_read.go":       1,
-		"api/handlers_scenario.go":   1,
-		"api/handlers_simulation.go": 1,
+		"api/devices_helpers.go":         1,
+		"api/devices_validation.go":      4,
+		"api/handlers_simulation.go":     1,
+		"daemon/host_ipv6.go":            2,
+		"daemon/radios.go":               2,
+		"daemon/simulation_preflight.go": 1,
+		"daemon/start_refusal.go":        1,
+		"fabric/compiler.go":             1,
 	}
 }
 
@@ -82,14 +85,19 @@ func findingKinds() map[string][]string {
 }
 
 // bareFinding is what a finding made without a code says: an apierr.Detail with a
-// Reason, or an error of a kind that is a finding.
+// Reason, a fabric.Diagnostic with a Message, or an error of a kind that is a finding.
 func bareFinding(pkg string, node ast.Node) (ast.Expr, bool) {
 	switch node := node.(type) {
 	case *ast.CompositeLit:
 		// Without a type of its own it is an element of a list, and pkg api has no other
 		// lists with a Reason.
 		if name, ok := selects(node.Type, "apierr"); ok && name == "Detail" || node.Type == nil && pkg == "api" {
-			return reasonIn(node)
+			return bareText(node, "Reason")
+		}
+		_, own := node.Type.(*ast.Ident)
+		name, ok := selects(node.Type, "fabric")
+		if ok && name == "Diagnostic" || own && pkg == "fabric" || node.Type == nil && pkg == "daemon" {
+			return bareText(node, "Message")
 		}
 	case *ast.CallExpr:
 		name, ok := selects(node.Fun, "fmt")
@@ -103,17 +111,23 @@ func bareFinding(pkg string, node ast.Node) (ast.Expr, bool) {
 	return nil, false
 }
 
-func reasonIn(literal *ast.CompositeLit) (ast.Expr, bool) {
+// bareText is the field called name of literal, unless the literal has a Text too.
+func bareText(literal *ast.CompositeLit, name string) (ast.Expr, bool) {
+	var words ast.Expr
 	for _, element := range literal.Elts {
 		pair, isPair := element.(*ast.KeyValueExpr)
 		if !isPair {
 			continue
 		}
-		if key, isName := pair.Key.(*ast.Ident); isName && key.Name == "Reason" {
-			return pair.Value, true
+		key, isName := pair.Key.(*ast.Ident)
+		switch {
+		case isName && key.Name == "Text":
+			return nil, false
+		case isName && key.Name == name:
+			words = pair.Value
 		}
 	}
-	return nil, false
+	return words, words != nil
 }
 
 // A finding that a person can meet has a code, so that the page can word it.
@@ -192,15 +206,22 @@ func TestFindingsCarryTheirValues(t *testing.T) {
 }
 
 // findingMade reads i18n.FoundX.At(field, values), i18n.FoundX.Err(kind, values),
-// found(i18n.FoundX, values) and v.addError(field, i18n.FoundX, values).
+// found(i18n.FoundX, values), v.addError(field, i18n.FoundX, values),
+// c.add(code, field, i18n.FoundX, values) and routeDiagnostic(code, field, i18n.FoundX).
 func findingMade(call *ast.CallExpr) (string, ast.Expr, bool) {
 	if len(call.Args) < 2 {
 		return "", nil, false
 	}
 	values := call.Args[len(call.Args)-1]
-	if fn, ok := call.Fun.(*ast.Ident); ok && fn.Name == "found" {
-		name, constant := selects(call.Args[0], "i18n")
-		return name, values, constant
+	if fn, ok := call.Fun.(*ast.Ident); ok {
+		switch fn.Name {
+		case "found":
+			name, constant := selects(call.Args[0], "i18n")
+			return name, values, constant
+		case "routeDiagnostic":
+			name, constant := selects(values, "i18n")
+			return name, nil, constant
+		}
 	}
 	method, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
@@ -210,8 +231,8 @@ func findingMade(call *ast.CallExpr) (string, ast.Expr, bool) {
 	case "At", "Err":
 		name, constant := selects(method.X, "i18n")
 		return name, values, constant
-	case "addError":
-		name, constant := selects(call.Args[1], "i18n")
+	case "add", "addError":
+		name, constant := selects(call.Args[len(call.Args)-2], "i18n")
 		return name, values, constant
 	}
 	return "", nil, false

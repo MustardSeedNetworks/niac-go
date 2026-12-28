@@ -309,17 +309,18 @@ jobs:
       windows-build-command: go build ./internal/api/...
       windows-vet-only-command: go vet ./internal/api/...
       windows-test-command: |
-        go test ./internal/api/ -run '^TestStartServesHTTP2AndRedirectsPlaintext$' -v
-        go test ./internal/tokenfile/ -count=1 -v
-        NIAC_TEST_INSTALLED=1 go test ./cmd/niac/ -run 'InstalledLibrary|ResolveCommandDataDir|SetupTrust' -count=1 -v
-        go test ./cmd/niac/ -run '^(TestHelpNamesOnlyCommandsThatExist|TestAddServiceCommand)$' -count=1 -v
-        go test ./internal/packetdecode/ -v
-        go test ./internal/config/
-        NIAC_TEST_ROUTER_DISCOVERY=1 go test ./internal/daemon/ -run '^TestHostAcceptsRouterAdvertisements' -count=1 -v
-        NIAC_TEST_UPDATER=missing go test ./internal/updatepolicy/ -run 'UpdaterOnThisHost|Token|LeavesTheLog|Password|Passkey|Setup|CutShort' -count=1 -v
-        go test ./internal/protocols/snmp -run '^TestRecording' -v
-        go test ./internal/protocols/ -run '^TestDeviceKeyTakesTheRightsOfTheDataDirectory$' -count=1 -v
-        go test ./internal/daemon/ -run 'Test(StateWriteCannotTraverseOutsideRoot|InlineFinishRetainsOriginalDirectoryCapability|RuntimeCleanupCannotFollowEscapedDirectory)$' -count=1 -v
+        failed='{"Action":"fail","Package":"go test"}'
+        {
+          go test -json -run '^TestStartServesHTTP2AndRedirectsPlaintext$' ./internal/api || echo "$failed"
+          go test -json -count=1 ./internal/tokenfile ./internal/packetdecode ./internal/config || echo "$failed"
+          NIAC_TEST_INSTALLED=1 go test -json -count=1 -run 'InstalledLibrary|ResolveCommandDataDir|SetupTrust' ./cmd/niac || echo "$failed"
+          go test -json -count=1 -run '^(TestHelpNamesOnlyCommandsThatExist|TestAddServiceCommand)$' ./cmd/niac || echo "$failed"
+          NIAC_TEST_ROUTER_DISCOVERY=1 go test -json -count=1 -run '^TestHostAcceptsRouterAdvertisements' ./internal/daemon || echo "$failed"
+          NIAC_TEST_UPDATER=missing go test -json -count=1 -run 'UpdaterOnThisHost|Token|LeavesTheLog|Password|Passkey|Setup|CutShort' ./internal/updatepolicy || echo "$failed"
+          go test -json -run '^TestRecording' ./internal/protocols/snmp || echo "$failed"
+          go test -json -count=1 -run '^TestDeviceKeyTakesTheRightsOfTheDataDirectory$' ./internal/protocols || echo "$failed"
+          go test -json -count=1 -run 'Test(StateWriteCannotTraverseOutsideRoot|InlineFinishRetainsOriginalDirectoryCapability|RuntimeCleanupCannotFollowEscapedDirectory)$' ./internal/daemon || echo "$failed"
+        } | ./scripts/shared-check.sh skipped-tests -- --job windows
       # ripgrep comes with the fleet CI image the Linux leg runs in.
       pre-command: |
         go mod download
@@ -399,7 +400,12 @@ jobs:
         # Device-editor manifest drift — generated forms match the schema
         python3 scripts/test-gen-device-editor-sections.py
         python3 scripts/gen-device-editor-sections.py --check
-      test-command: go test -v -coverprofile=coverage.out ./...
+      # A plain sh runs the test commands and forgets an exit code before a pipe. The line
+      # after || tells the check of a go test that was ended without a word.
+      test-command: |
+        {
+          go test -json -coverprofile=coverage.out ./... || echo '{"Action":"fail","Package":"go test"}'
+        } | ./scripts/shared-check.sh skipped-tests -- --job backend
       coverage-command: |
         COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
         echo "Current coverage: ${COVERAGE}%"
@@ -467,17 +473,15 @@ jobs:
       - uses: MustardSeedNetworks/.github/.github/actions/setup-go@15485b006c2bc0c8a2758e2c47a838124aaf9444 # v3.1.0
 
       - name: Windows-only unit tests
-        shell: bash
+        shell: bash # with pipefail
         env:
           CGO_ENABLED: "0"
         run: |
-          go test -count=1 -v ./internal/attachpolicy
-          go test -count=1 -v ./internal/templates
-          go test -count=1 -v ./internal/support
-          go test -count=1 -v ./internal/storage
-          go test -count=1 -v ./internal/libraryroot
-          go test -count=1 -v ./internal/daemon -run '^(TestConfigRootsIncludeTheInlineConfigDir|TestACutOffHistoryIsNamedAtStart)$'
-          go test -count=1 -v ./cmd/niac -run '^(TestPrepareServiceDirs.*|TestTheWindowsServiceAndItsUpdaterUseOneDirectory|TestTheWindowsServiceWaitsForTheUndo|TestAServiceWhoseUpdateIsNeverUndoneStaysStopped|TestServiceStatusSaysWhyItStopped|TestWhereToSeeTheReason|TestTheWindowsServiceEndsWhenItCannotStopInTime|TestTheWindowsServiceSaysWhyItEnds|TestTheWindowsServiceIgnoresAnotherAccountsUpdate|TestResolveCommandDataDir|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestCertLocator|TestInstallCATrustsOnlyTheGeneratedCertificate|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$'
+          {
+            go test -json -count=1 ./internal/attachpolicy ./internal/templates ./internal/support ./internal/storage ./internal/libraryroot
+            go test -json -count=1 -run '^(TestConfigRootsIncludeTheInlineConfigDir|TestACutOffHistoryIsNamedAtStart)$' ./internal/daemon
+            go test -json -count=1 -run '^(TestPrepareServiceDirs.*|TestTheWindowsServiceAndItsUpdaterUseOneDirectory|TestTheWindowsServiceWaitsForTheUndo|TestAServiceWhoseUpdateIsNeverUndoneStaysStopped|TestServiceStatusSaysWhyItStopped|TestWhereToSeeTheReason|TestTheWindowsServiceEndsWhenItCannotStopInTime|TestTheWindowsServiceSaysWhyItEnds|TestTheWindowsServiceIgnoresAnotherAccountsUpdate|TestResolveCommandDataDir|TestResolveServiceDirs.*|TestTheUpdaterChecks.*|TestCertLocator|TestInstallCATrustsOnlyTheGeneratedCertificate|TestInstallCAAcceptsTheGeneratedCertificate|TestSetupTrust.*)$' ./cmd/niac
+          } | ./scripts/shared-check.sh skipped-tests -- --job windows-package
 
       - name: Build niac.exe
         id: build
@@ -572,6 +576,7 @@ jobs:
           done
           go test -c -o "$(cygpath -u "${RUNNER_TEMP}")/updatepolicy.test.exe" ./internal/updatepolicy
           go test -c -o "$(cygpath -u "${RUNNER_TEMP}")/niac.test.exe" ./cmd/niac
+          cp "$(cygpath -u "$(go tool -n test2json)")" "$(cygpath -u "${RUNNER_TEMP}")/test2json.exe"
 
       - name: Build the older MSI
         uses: MustardSeedNetworks/.github/.github/actions/windows-msi@15485b006c2bc0c8a2758e2c47a838124aaf9444 # v3.1.0
@@ -627,6 +632,7 @@ jobs:
             ${{ runner.temp }}/*.msi
             ${{ runner.temp }}/niac.exe
             ${{ runner.temp }}/*.test.exe
+            ${{ runner.temp }}/test2json.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -671,12 +677,17 @@ jobs:
 
       - name: Update and roll back an installed MSI
         if: matrix.part == 'unfinished'
-        shell: bash
+        shell: bash # with pipefail
         env:
           NIAC_TEST_MSI_OLDER: ${{ runner.temp }}\niac-0.0.1.msi
           NIAC_TEST_MSI_NEWER: ${{ runner.temp }}\niac-0.0.2.msi
-        working-directory: internal/updatepolicy
-        run: '"$(cygpath -u "${RUNNER_TEMP}")/updatepolicy.test.exe" -test.v'
+        run: |
+          temp=$(cygpath -u "${RUNNER_TEMP}")
+          {
+            cd internal/updatepolicy
+            "$temp/test2json.exe" -p github.com/MustardSeedNetworks/niac-go/internal/updatepolicy \
+              "$temp/updatepolicy.test.exe" -test.v=test2json
+          } | ./scripts/shared-check.sh skipped-tests -- --job windows-installer
 
       # An administrator's commands write into the data directory the service
       # verifies at every start, so what they leave there must be the service's.
@@ -735,8 +746,10 @@ jobs:
           Query "RUNNING"
           Niac @("service", "status")
           # The question an update asks before it keeps a new release.
-          & (Join-Path $env:RUNNER_TEMP "niac.test.exe") "-test.v" "-test.run" '^TestTheUpdaterFindsTheRunningService$'
-          if ($LASTEXITCODE -ne 0) { throw "the updater does not find the running service" }
+          $found = & (Join-Path $env:RUNNER_TEMP "niac.test.exe") "-test.v" "-test.run" '^TestTheUpdaterFindsTheRunningService$'
+          $found | Write-Host
+          # Without the version it skips itself, and ends well.
+          if ($LASTEXITCODE -ne 0 -or -not ($found -match "--- PASS")) { throw "the updater does not find the running service" }
           Niac @("service", "stop")
           Query "STOPPED"
 
@@ -1107,21 +1120,22 @@ jobs:
       # Built as the runner, so root leaves nothing in the Go cache. The tests
       # give root up in a process of their own.
       - name: Run the commands an administrator runs with sudo, as root
+        shell: bash # with pipefail
         run: |
           go test -c -o "$GITHUB_WORKSPACE/niac-cmd.test" ./cmd/niac
-          cd cmd/niac
-          sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run '^TestRootCommands' -test.v
-          sudo rm -rf /var/lib/niac
-          sudo NIAC_TEST_INSTALLED=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run InstalledLibrary -test.v
-
-      - name: Edit the service's token file as root
-        shell: bash
-        run: |
           go test -c -o "$GITHUB_WORKSPACE/niac-tokenfile.test" ./internal/tokenfile
-          sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-tokenfile.test" \
-            -test.run '^TestEditFileKeepsTheOwner$' -test.v | tee "$RUNNER_TEMP/tokenfile.log"
-          # A renamed test would end this step without an error.
-          grep '^--- PASS: TestEditFileKeepsTheOwner' "$RUNNER_TEMP/tokenfile.log"
+          {
+            cd "$GITHUB_WORKSPACE/cmd/niac"
+            go tool test2json -p github.com/MustardSeedNetworks/niac-go/cmd/niac \
+              sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run '^TestRoot(Commands|SupportBundle)' -test.v=test2json
+            sudo rm -rf /var/lib/niac
+            go tool test2json -p github.com/MustardSeedNetworks/niac-go/cmd/niac \
+              sudo NIAC_TEST_INSTALLED=1 "$GITHUB_WORKSPACE/niac-cmd.test" -test.run InstalledLibrary -test.v=test2json
+            # The service's token file, edited as root.
+            cd "$GITHUB_WORKSPACE/internal/tokenfile"
+            go tool test2json -p github.com/MustardSeedNetworks/niac-go/internal/tokenfile \
+              sudo NIAC_TEST_NEED_ROOT=1 "$GITHUB_WORKSPACE/niac-tokenfile.test" -test.run '^TestEditFileKeepsTheOwner$' -test.v=test2json
+          } | ./scripts/shared-check.sh skipped-tests -- --job root
 
   # ===========================================================================
   # Shipped packs on a real wire, Linux and macOS (P-PACK-1 macOS clause)
@@ -1204,6 +1218,14 @@ jobs:
             exit 1
           fi
           sudo chown -R "$(id -u)" "$TRANSCRIPTS"
+
+      # On Linux nothing is missing, so a test that skips itself there runs nowhere.
+      - name: No wire test skipped itself
+        if: runner.os == 'Linux'
+        shell: bash # with pipefail
+        run: |
+          go tool test2json -p github.com/MustardSeedNetworks/niac-go/internal/wiretest <"$RUNNER_TEMP/wiretest.log" |
+            ./scripts/shared-check.sh skipped-tests -- --job wire
 
       # The uninstall script deletes only root's own folders, so it needs root as well.
       # On Linux the job "Approval helper under systemd" runs this test.

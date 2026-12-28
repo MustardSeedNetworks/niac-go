@@ -106,12 +106,8 @@ func mergeRefusal(err error) *apierr.Error {
 	if !found {
 		return internalFault(err, "The merged configuration could not be rendered as YAML.")
 	}
-	details := make([]apierr.Detail, 0, len(conflict.Conflicts))
-	for _, finding := range conflict.Conflicts {
-		details = append(details, apierr.Detail{Field: finding.Field, Reason: finding.Message})
-	}
 	return apierr.Wrap(err, apierr.Conflict, "The two configurations conflict, so they were not merged.",
-		"Resolve the conflicts listed in either file, then merge again.").WithDetails(details...)
+		"Resolve the conflicts listed in either file, then merge again.").WithDetails(conflict.Conflicts...)
 }
 
 // handleConfigImport converts a non-YAML config (currently: legacy Java DSL)
@@ -186,12 +182,8 @@ func importRefusal(err error) *apierr.Error {
 // configLoadRefusal is a config_invalid refusal listing what the loader
 // found, with the line when the parser reported one.
 func configLoadRefusal(err error, field, message string) *apierr.Error {
-	details := structTagDetails(err)
-	if details == nil {
-		details = []apierr.Detail{yamlFinding(field, err)}
-	}
 	return apierr.Wrap(err, apierr.ConfigInvalid, message, "Fix the problems listed, then try again.").
-		WithDetails(details...)
+		WithDetails(loadFindings(field, err)...)
 }
 
 // loadLegacyFromBytes shims around config.LoadLegacy by writing the content

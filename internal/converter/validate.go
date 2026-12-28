@@ -4,9 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
 	"github.com/go-playground/validator/v10"
+
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // ErrConfigInvalid is returned when struct-tag validation rejects a Config.
@@ -49,73 +54,89 @@ func ValidateStp(stp *StpConfig) error {
 	return validateConfigStruct(stp)
 }
 
+// InvalidError is an [ErrConfigInvalid] with what each rule of the struct tags found.
+type InvalidError struct {
+	Findings []apierr.Detail
+}
+
+func (e *InvalidError) Error() string {
+	var text strings.Builder
+	text.WriteString(ErrConfigInvalid.Error() + ":")
+	for _, finding := range e.Findings {
+		text.WriteString("\n  - " + finding.Field + ": " + finding.Reason)
+	}
+	return text.String()
+}
+
+func (e *InvalidError) Unwrap() error { return ErrConfigInvalid }
+
 func validateConfigStruct(block any) error {
 	err := configValidator.Struct(block)
 	if err == nil {
 		return nil
 	}
-	var verrs validator.ValidationErrors
-	if !errors.As(err, &verrs) {
+	refused, ok := errors.AsType[validator.ValidationErrors](err)
+	if !ok {
 		return fmt.Errorf("%w: %w", ErrConfigInvalid, err)
 	}
-	msgs := make([]string, 0, len(verrs))
-	for _, fe := range verrs {
-		msgs = append(msgs, formatFieldError(fe))
+	invalid := &InvalidError{Findings: make([]apierr.Detail, 0, len(refused))}
+	for _, rule := range refused {
+		invalid.Findings = append(invalid.Findings, findingOf(rule))
 	}
-	return fmt.Errorf("%w:\n  - %s", ErrConfigInvalid, strings.Join(msgs, "\n  - "))
+	return invalid
 }
 
-func formatFieldError(fe validator.FieldError) string {
-	switch fe.Tag() {
+// findingOf is what one rule found, about the setting's path without the type that
+// was checked.
+func findingOf(rule validator.FieldError) apierr.Detail {
+	_, field, _ := strings.Cut(rule.Namespace(), ".")
+	value := fmt.Sprint(rule.Value())
+	if text, isText := rule.Value().(string); isText {
+		value = strconv.Quote(text)
+	}
+	switch rule.Tag() {
 	case "required":
-		return fmt.Sprintf("%s is required", fe.Namespace())
-	case "ip":
-		return fmt.Sprintf("%s: %q is not a valid IP address", fe.Namespace(), fe.Value())
+		return i18n.FoundRequired.At(field, nil)
+	case "ip", "ip_addr":
+		return i18n.FoundNotIP.At(field, apierr.Values{"value": value})
 	case "ipv4":
-		return fmt.Sprintf("%s: %q is not a valid IPv4 address", fe.Namespace(), fe.Value())
+		return i18n.FoundValueNotIPv4.At(field, apierr.Values{"value": value})
 	case "ipv4_mask":
-		return fmt.Sprintf("%s: %q is not a contiguous IPv4 subnet mask", fe.Namespace(), fe.Value())
-	case "dhcp_pool":
-		return fmt.Sprintf(
-			"%s: pool endpoints must be paired IPv4 addresses in ascending order with at most %d addresses",
-			fe.Namespace(),
-			MaxDHCPv4PoolSize,
-		)
+		return i18n.FoundValueNotMask.At(field, apierr.Values{"value": value})
+	case "cidr":
+		return i18n.FoundValueNotPrefix.At(field, apierr.Values{"value": value, "example": "192.0.2.0/24"})
+	case "cidrv6":
+		return i18n.FoundValueNotPrefix.At(field, apierr.Values{"value": value, "example": "2001:db8::/64"})
 	case "mac":
-		return fmt.Sprintf("%s: %q is not a valid MAC address", fe.Namespace(), fe.Value())
+		return i18n.FoundValueNotMAC.At(field, apierr.Values{"value": value})
+	case "dhcp_pool", "required_with":
+		return i18n.FoundDHCPPoolInvalid.At(field, apierr.Values{"limit": MaxDHCPv4PoolSize})
 	case "oneof":
-		if _, text := fe.Value().(string); !text {
-			return fmt.Sprintf("%s: %v is not one of [%s]", fe.Namespace(), fe.Value(), fe.Param())
+		return i18n.FoundValueNotListed.At(field, apierr.Values{"value": value, "choices": rule.Param()})
+	case "unique":
+		return i18n.FoundEntryTwice.At(field, nil)
+	case "excluded":
+		return i18n.FoundFaultSettingUnused.At(field, nil)
+	}
+	return findingOfBound(rule, field, value)
+}
+
+// findingOfBound is what a limit found: of a number, or of how much a setting holds.
+func findingOfBound(rule validator.FieldError, field, value string) apierr.Detail {
+	switch rule.Tag() {
+	case "gt":
+		return i18n.FoundNotAboveZero.At(field, nil)
+	case "gte":
+		return i18n.FoundValueBelow.At(field, apierr.Values{"value": value, "min": rule.Param()})
+	case "lte":
+		return i18n.FoundValueAbove.At(field, apierr.Values{"value": value, "max": rule.Param()})
+	case "max":
+		if text, isText := rule.Value().(string); isText {
+			return i18n.FoundTooManyCharacters.At(field,
+				apierr.Values{"max": rule.Param(), "size": utf8.RuneCountInString(text)})
 		}
-		return fmt.Sprintf("%s: %q is not one of [%s]", fe.Namespace(), fe.Value(), fe.Param())
-	case "gte", "lte", "gt", "lt":
-		return fmt.Sprintf("%s: %v fails rule %s=%s", fe.Namespace(), fe.Value(), fe.Tag(), fe.Param())
-	case "max", "min":
-		// A list cap is something an operator can act on, so say the limit and
-		// what they supplied rather than naming the rule that caught it.
-		return fmt.Sprintf("%s: %s %s entries, got %d",
-			fe.Namespace(), boundWord(fe.Tag()), fe.Param(), lengthOf(fe.Value()))
-	default:
-		return fmt.Sprintf("%s: failed rule %q", fe.Namespace(), fe.Tag())
+		return i18n.FoundTooManyEntries.At(field,
+			apierr.Values{"max": rule.Param(), "size": reflect.ValueOf(rule.Value()).Len()})
 	}
-}
-
-func boundWord(tag string) string {
-	if tag == "min" {
-		return "at least"
-	}
-
-	return "at most"
-}
-
-// lengthOf reports the size of the value a length rule rejected, which for the
-// list and string rules this formatter serves is what the operator supplied.
-func lengthOf(value any) int {
-	rv := reflect.ValueOf(value)
-	if kind := rv.Kind(); kind == reflect.Slice || kind == reflect.Array ||
-		kind == reflect.Map || kind == reflect.String {
-		return rv.Len()
-	}
-
-	return 0
+	return i18n.FoundSettingInvalid.At(field, nil)
 }

@@ -202,8 +202,8 @@ devices:
 	if details[0].Field != "devices[0].interfaces[0].address" {
 		t.Fatalf("field = %q, want the offending path", details[0].Field)
 	}
-	if !strings.Contains(details[0].Reason, "cidr") {
-		t.Fatalf("issue = %q, want the failed rule", details[0].Reason)
+	if !strings.Contains(details[0].Reason, "is not a valid network prefix") {
+		t.Fatalf("issue = %q, want what is wrong with it", details[0].Reason)
 	}
 }
 

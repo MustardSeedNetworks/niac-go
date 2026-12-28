@@ -6,8 +6,11 @@ import (
 	"net/netip"
 	"slices"
 
+	"github.com/MustardSeedNetworks/roots/pkg/apierr"
+
 	"github.com/MustardSeedNetworks/niac-go/internal/config"
 	"github.com/MustardSeedNetworks/niac-go/internal/deviceclass"
+	"github.com/MustardSeedNetworks/niac-go/internal/i18n"
 )
 
 // dhcpRelaySource is one authored `dhcp_relay` on a compiled interface.
@@ -42,7 +45,7 @@ func (c *scenarioCompiler) compileRelayedDHCP(interfacesByDevice []map[string]In
 			c.add(
 				CodeInvalidDHCPRelay,
 				relay.field,
-				"DHCP relay target holds no DHCP scope on this interface's network",
+				i18n.FoundDHCPRelayWithoutScope, nil,
 			)
 		}
 	}
@@ -52,12 +55,12 @@ func (c *scenarioCompiler) validDHCPRelays() []dhcpRelaySource {
 	valid := make([]dhcpRelaySource, 0, len(c.dhcpRelays))
 	for _, relay := range c.dhcpRelays {
 		if !deviceclass.RoutesIP(deviceclass.Parse(relay.device.Type)) {
-			c.add(CodeInvalidDHCPRelay, relay.field, "only a routing device relays DHCP")
+			c.add(CodeInvalidDHCPRelay, relay.field, i18n.FoundDHCPRelayNotRouter, nil)
 			continue
 		}
 		target, err := netip.ParseAddr(relay.target)
 		if err != nil || !target.Is4() {
-			c.add(CodeInvalidDHCPRelay, relay.field, "DHCP relay target must be an IPv4 address")
+			c.add(CodeInvalidDHCPRelay, relay.field, i18n.FoundDHCPRelayTargetNotIPv4, nil)
 			continue
 		}
 		relay.address = target
@@ -78,20 +81,20 @@ func (c *scenarioCompiler) compileRelayedScope(
 	end, endOK := ipToAddr(scope.PoolEnd)
 	network, found := c.networkContaining(start)
 	if !startOK || !endOK || !found || !network.Prefix.Contains(end) {
-		c.add(CodeDHCPPoolOutsideNetwork, field, "DHCP scope must be inside one routed network")
+		c.add(CodeDHCPPoolOutsideNetwork, field, i18n.FoundDHCPScopeNoNetwork, nil)
 		return
 	}
 	if start.Compare(end) > 0 {
-		c.add(CodeInvalidDHCPRange, field, "DHCP pool start must not follow end")
+		c.add(CodeInvalidDHCPRange, field, i18n.FoundDHCPPoolOrder, nil)
 		return
 	}
 	if isReservedEndpoint(network.Prefix, start) || isReservedEndpoint(network.Prefix, end) {
-		c.add(CodeReservedDHCPAddress, field, "DHCP pool cannot include the network or broadcast address")
+		c.add(CodeReservedDHCPAddress, field, i18n.FoundDHCPPoolReserved, nil)
 		return
 	}
 	router, routerOK := ipToAddr(scope.Router)
 	if !routerOK || !network.Prefix.Contains(router) || isReservedEndpoint(network.Prefix, router) {
-		c.add(CodeInvalidDHCPRouter, field+".router", "DHCP router must be a usable address inside its network")
+		c.add(CodeInvalidDHCPRouter, field+".router", i18n.FoundDHCPRouterInvalid, nil)
 		return
 	}
 	serverAddresses := make(map[netip.Addr]bool, len(interfaces))
@@ -100,7 +103,7 @@ func (c *scenarioCompiler) compileRelayedScope(
 			c.add(
 				CodeInvalidDHCPRelay,
 				field,
-				"DHCP scope is on a network this server is attached to; author it as the server's own pool",
+				i18n.FoundDHCPScopeAttached, nil,
 			)
 			return
 		}
@@ -114,7 +117,7 @@ func (c *scenarioCompiler) compileRelayedScope(
 		c.add(
 			CodeInvalidDHCPRelay,
 			field,
-			fmt.Sprintf("no router interface on network %s relays DHCP to this server", network.Name),
+			i18n.FoundDHCPScopeWithoutRelay, apierr.Values{"network": network.Name},
 		)
 		return
 	}

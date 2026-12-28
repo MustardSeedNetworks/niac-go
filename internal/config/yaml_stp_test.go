@@ -17,10 +17,10 @@ func TestSTPSettings(t *testing.T) {
 		{settings: "enabled: true, bridge_priority: 5000", refused: "stp.bridge_priority: 5000 is not one of [0 4096 "},
 		{settings: "enabled: true, hello_time: 1, max_age: 6, forward_delay: 4", priority: 32768},
 		{settings: "enabled: true, hello_time: 10, max_age: 40, forward_delay: 30", priority: 32768},
-		{settings: "enabled: true, hello_time: 11", refused: "stp.hello_time: 11 fails rule lte=10"},
-		{settings: "enabled: true, max_age: 5", refused: "stp.max_age: 5 fails rule gte=6"},
-		{settings: "enabled: true, max_age: 300", refused: "stp.max_age: 300 fails rule lte=40"},
-		{settings: "enabled: true, forward_delay: 3", refused: "stp.forward_delay: 3 fails rule gte=4"},
+		{settings: "enabled: true, hello_time: 11", refused: "stp.hello_time: 11 is above the maximum of 10"},
+		{settings: "enabled: true, max_age: 5", refused: "stp.max_age: 5 is below the minimum of 6"},
+		{settings: "enabled: true, max_age: 300", refused: "stp.max_age: 300 is above the maximum of 40"},
+		{settings: "enabled: true, forward_delay: 3", refused: "stp.forward_delay: 3 is below the minimum of 4"},
 		{settings: "enabled: true, version: pvst", refused: `stp.version: "pvst" is not one of [stp rstp mstp]`},
 	}
 	for _, test := range tests {
