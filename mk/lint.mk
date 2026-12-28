@@ -12,7 +12,7 @@
 # Must match the markdownlint-cli2 bundled by DavidAnson/markdownlint-cli2-action
 # in .github/workflows/ci.yml; a newer or older local copy is a false clear
 # (MD060 table style landed in 0.23 and the local Homebrew copy was on 0.20).
-MARKDOWNLINT_CLI2_VERSION := 0.24.2
+MARKDOWNLINT_CLI2_VERSION := 0.25.0
 
 # The one golangci-lint pin is ci.yml's `golangci-lint-version:`, which
 # Renovate bumps; `make lint` reads it so a local run and CI cannot differ.
