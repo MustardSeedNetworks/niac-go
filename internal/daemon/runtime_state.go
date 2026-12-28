@@ -27,7 +27,7 @@ import (
 // recovery record is a 64 KiB bound on a handful of launch requests, while a
 // 74-device pack's runtime state with event history is megabytes.
 const (
-	runtimeStateSchemaVersion = 2
+	runtimeStateSchemaVersion = 3
 	runtimeStateDirName       = "runtime"
 	maxRuntimeStateSize       = 32 << 20
 	// Crash recovery uses the last completed save. Scheduling and write
@@ -157,7 +157,9 @@ func readRuntimeStateRecord(directory, name string) (runtimeStateRecord, error) 
 		return runtimeStateRecord{}, errors.New("runtime state exceeds the maximum size")
 	}
 	var record runtimeStateRecord
-	if decodeErr := storedfile.Schema(runtimeStateSchemaVersion).Decode(data, &record); decodeErr != nil {
+	format := storedfile.Schema(runtimeStateSchemaVersion)
+	format.Reads = 2
+	if decodeErr := format.Decode(data, &record); decodeErr != nil {
 		return runtimeStateRecord{}, storedfile.Advise(filepath.Join(directory, name),
 			"the session cannot continue where it was: forget it and start the simulation again", decodeErr)
 	}

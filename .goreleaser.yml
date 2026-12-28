@@ -402,4 +402,4 @@ release:
   mode: keep-existing
 
 snapshot:
-  version_template: "0.166.0"
+  version_template: "0.167.0"

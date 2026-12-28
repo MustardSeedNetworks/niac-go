@@ -30,11 +30,12 @@ const (
 	profileFileMode        = 0o600
 	profileTempRandomBytes = 16
 	customSource           = "captured"
+	profileFormat          = 2
 )
 
 // ProfileFormat numbers the file of a captured profile. A backup of the library holds
 // these files, so support.backupFormat goes up with it.
-func ProfileFormat() fileformat.Format { return storedfile.Format(1) }
+func ProfileFormat() fileformat.Format { return storedfile.Format(profileFormat) }
 
 // ProfileFile is where the captured profile role is kept, as [Captured.Unread] names it.
 func ProfileFile(role string) string { return libraryroot.ProfilesDir + "/" + role + ".json" }
