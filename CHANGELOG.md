@@ -5,6 +5,65 @@ All notable changes to NIAC will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.165.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.164.0...v0.165.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **support:** backups from earlier versions have no backup.json and cannot be restored. Make a new backup after the upgrade.
+* **storage:** files from earlier versions have no number. A new run history begins, and the old one is kept beside it. No API token from an earlier token file works; move the file away and make new tokens. Alert settings and captured device profiles have to be made again. GET /api/v1/scenario/profiles returns an object with `profiles` and `unread`.
+* **services:** a port that a scenario does not name is closed.
+* **dhcpv6:** `sntp_servers_v6`, `ntp_servers_v6`, `sip_servers_v6` and `sip_domains_v6` under `dhcp` are gone. Nothing read them; `dhcpv6` has the settings that work.
+
+### Features
+
+* **cli:** say why the service stopped ([#3930](https://github.com/MustardSeedNetworks/niac-go/issues/3930)) ([0edf16e](https://github.com/MustardSeedNetworks/niac-go/commit/0edf16e2dc3a1e467af5a23a1542739e3998d330))
+* **daemon:** report that saved simulations are starting ([#3917](https://github.com/MustardSeedNetworks/niac-go/issues/3917)) ([cf246bd](https://github.com/MustardSeedNetworks/niac-go/commit/cf246bde8b53b5e0d3a341971dc69a8ca7fdb1fc))
+* **http:** serve web pages on TCP connections over IPv4 and IPv6 ([#3946](https://github.com/MustardSeedNetworks/niac-go/issues/3946)) ([ab72413](https://github.com/MustardSeedNetworks/niac-go/commit/ab724135e3568cc146d5ac43030aa9dd7bb37549))
+* **i18n:** word config validator findings in the page's language ([#3940](https://github.com/MustardSeedNetworks/niac-go/issues/3940)) ([cc272ed](https://github.com/MustardSeedNetworks/niac-go/commit/cc272ed5a36fc7f0d0542481ce58354e270977ca))
+* **i18n:** word draft and profile findings in the page's language ([#3939](https://github.com/MustardSeedNetworks/niac-go/issues/3939)) ([bdcb5c9](https://github.com/MustardSeedNetworks/niac-go/commit/bdcb5c926fc60f4e522cb7dc52c8c717383f8cb4))
+* **i18n:** word the findings under a refusal in the page's language ([#3938](https://github.com/MustardSeedNetworks/niac-go/issues/3938)) ([7b85fde](https://github.com/MustardSeedNetworks/niac-go/commit/7b85fde005845fd8f4692d889392702b8e734a18))
+* **i18n:** word the network compiler's findings in the page's language ([#3949](https://github.com/MustardSeedNetworks/niac-go/issues/3949)) ([32b3235](https://github.com/MustardSeedNetworks/niac-go/commit/32b3235da34c4cee6488bc8d52f8a93b3685304c))
+* **i18n:** word the refusals about walks, captures and faults ([#3918](https://github.com/MustardSeedNetworks/niac-go/issues/3918)) ([37c78c3](https://github.com/MustardSeedNetworks/niac-go/commit/37c78c34f6f01b15651487de715975044e804ab6))
+* **i18n:** word what a configuration file gets wrong in the page's language ([#3952](https://github.com/MustardSeedNetworks/niac-go/issues/3952)) ([28126b5](https://github.com/MustardSeedNetworks/niac-go/commit/28126b526d1191f49fe51492de65047fa117d5a8))
+* **services:** answer HTTPS and IPP as the real device does ([#3951](https://github.com/MustardSeedNetworks/niac-go/issues/3951)) ([6d2c19f](https://github.com/MustardSeedNetworks/niac-go/commit/6d2c19f6fcf18971d802052f15b4cc4b784effbc))
+* **services:** refuse database logins as the real servers do ([#3957](https://github.com/MustardSeedNetworks/niac-go/issues/3957)) ([d7dc9f8](https://github.com/MustardSeedNetworks/niac-go/commit/d7dc9f82114da292ffbc9884e0a00d5ce1d9973b))
+* **storage:** refuse files of a later version and leave them as they are ([#3955](https://github.com/MustardSeedNetworks/niac-go/issues/3955)) ([8758207](https://github.com/MustardSeedNetworks/niac-go/commit/8758207fbf5dda4f601f7f0d1abc7b6b25dfd3f6))
+* **support:** number backups and check the number before a restore ([#3958](https://github.com/MustardSeedNetworks/niac-go/issues/3958)) ([b78bb7c](https://github.com/MustardSeedNetworks/niac-go/commit/b78bb7c1e510d5f9ceb0c9cf9d69c2c4f2f16424))
+
+
+### Bug Fixes
+
+* **config:** recognize the service's data directory however it is written ([#3936](https://github.com/MustardSeedNetworks/niac-go/issues/3936)) ([2f1d220](https://github.com/MustardSeedNetworks/niac-go/commit/2f1d220f04287964f200bb70497e2a0d41327a34))
+* **daemon:** settle the files of simulations that no longer exist ([#3960](https://github.com/MustardSeedNetworks/niac-go/issues/3960)) ([eea0e2c](https://github.com/MustardSeedNetworks/niac-go/commit/eea0e2c056d36ffb7f1914ff38610594f6cf78e0))
+* **deps:** update frontend dependencies ([#3631](https://github.com/MustardSeedNetworks/niac-go/issues/3631)) ([b1941af](https://github.com/MustardSeedNetworks/niac-go/commit/b1941af29b1570f3c17825766c1eb10419e7e159))
+* **deps:** update module golang.org/x/crypto to v0.62.0 ([#3969](https://github.com/MustardSeedNetworks/niac-go/issues/3969)) ([0ab3c96](https://github.com/MustardSeedNetworks/niac-go/commit/0ab3c96aa38e737b3205930bda403932cc6aaebb))
+* **dhcpv6:** fit the forms, the API and the guide to the server ([#3921](https://github.com/MustardSeedNetworks/niac-go/issues/3921)) ([6b95dff](https://github.com/MustardSeedNetworks/niac-go/commit/6b95dffa0dcdcfe574ad6c4931e559fb0c224a89))
+* **macos:** install the app at the package's version ([#3928](https://github.com/MustardSeedNetworks/niac-go/issues/3928)) ([85e39d9](https://github.com/MustardSeedNetworks/niac-go/commit/85e39d9fdc81e4c73539c8dcdda54c6e5080f12c))
+* **release:** install the content package where rpm asks for signatures ([#3933](https://github.com/MustardSeedNetworks/niac-go/issues/3933)) ([a55e1ca](https://github.com/MustardSeedNetworks/niac-go/commit/a55e1ca44d29e4a6f2acf65b694b56234e73162d))
+* **services:** open only the ports a device names ([#3942](https://github.com/MustardSeedNetworks/niac-go/issues/3942)) ([a841ad9](https://github.com/MustardSeedNetworks/niac-go/commit/a841ad99739cba5e356bb41b1c48c60fe429e4e5))
+
+
+### Code Refactoring
+
+* **daemon:** keep the end of the log with roots ([#3948](https://github.com/MustardSeedNetworks/niac-go/issues/3948)) ([cbadeb0](https://github.com/MustardSeedNetworks/niac-go/commit/cbadeb01b9ad708aeb256065e9240153f5d04a86))
+
+
+### Tests
+
+* notice a Go test that skips itself in every job ([#3954](https://github.com/MustardSeedNetworks/niac-go/issues/3954)) ([2b11f09](https://github.com/MustardSeedNetworks/niac-go/commit/2b11f09961a36096e05e5c2b0a1e0d09347e93d4))
+* run the tests that no CI job ran, or drop them ([#3937](https://github.com/MustardSeedNetworks/niac-go/issues/3937)) ([a16ad51](https://github.com/MustardSeedNetworks/niac-go/commit/a16ad516bebfe9da18457c17560d56857b85fe5c))
+
+
+### Miscellaneous
+
+* **deps:** lock file maintenance ([#3972](https://github.com/MustardSeedNetworks/niac-go/issues/3972)) ([16e3a59](https://github.com/MustardSeedNetworks/niac-go/commit/16e3a5984d986b012fb25a3c9dc8644f7ba5f753))
+* **deps:** update dependency minimatch to v11.0.25 [security] ([#3978](https://github.com/MustardSeedNetworks/niac-go/issues/3978)) ([d300275](https://github.com/MustardSeedNetworks/niac-go/commit/d3002752b6013689eb2fa71f5b173087174c8f27))
+* **deps:** update markdownlint to v0.25.0 ([#3968](https://github.com/MustardSeedNetworks/niac-go/issues/3968)) ([2aa84db](https://github.com/MustardSeedNetworks/niac-go/commit/2aa84db577f36b25cf940cd4cc3b719ae8a45dca))
+* **deps:** update mustardseednetworks/.github action to v3.1.0 ([#3785](https://github.com/MustardSeedNetworks/niac-go/issues/3785)) ([9dd314b](https://github.com/MustardSeedNetworks/niac-go/commit/9dd314b65c45256035035dd594ddc96fb563e387))
+* **deps:** update node.js to v26.15.1 ([#3966](https://github.com/MustardSeedNetworks/niac-go/issues/3966)) ([6bd374f](https://github.com/MustardSeedNetworks/niac-go/commit/6bd374f31ff63b1d9ffa91238951d440c71b749e))
+* name the test helpers as the reachability check expects ([#3944](https://github.com/MustardSeedNetworks/niac-go/issues/3944)) ([4873562](https://github.com/MustardSeedNetworks/niac-go/commit/4873562e73efa875e5da8f43a484a2f8cab8ee17))
+
 ## [0.164.0](https://github.com/MustardSeedNetworks/niac-go/compare/v0.163.0...v0.164.0) (2026-12-27)
 
 
